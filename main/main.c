@@ -13,10 +13,18 @@
 #include "bmp280.h"
 #include "aht20.h"
 
-#define MEASUREMENT_INTERVAL_MS 2000
+#define MEASUREMENT_INTERVAL_MS 2000 /**< Period between complete sensor measurement cycles, in milliseconds. */
 
+/** ESP-IDF log tag used for all application messages. */
 static const char *TAG = "ENV_MONITOR";
 
+/**
+ * @brief Initialize and run the environmental monitoring system.
+ *
+ * Initializes the shared I2C bus, initializes the BMP280 and AHT20 independently,
+ * and repeatedly logs available sensor measurements. The application exits if the
+ * I2C bus initialization fails or neither sensor initializes successfully.
+ */
 void app_main(void)
 {
     i2c_master_bus_handle_t bus_handle = NULL;

@@ -1,9 +1,19 @@
 #include "sensor_bus.h"
 
-#define SENSOR_I2C_PORT I2C_NUM_0
-#define SENSOR_I2C_SDA  22
-#define SENSOR_I2C_SCL  23
+#define SENSOR_I2C_PORT I2C_NUM_0 /**< ESP-IDF I2C controller used for the sensor bus. */
+#define SENSOR_I2C_SDA  22        /**< GPIO number for I2C SDA. */
+#define SENSOR_I2C_SCL  23        /**< GPIO number for I2C SCL. */
 
+/**
+ * @brief Initialize the shared I2C master bus.
+ *
+ * Configures I2C port 0 for 100 kHz communication on GPIO22 (SDA) and
+ * GPIO23 (SCL), with glitch filtering and internal pull-ups enabled.
+ *
+ * @param bus_handle Output handle for the created I2C master bus.
+ * @return ESP_OK on success, ESP_ERR_INVALID_ARG for a null output, or an
+ *         ESP-IDF I2C error from i2c_new_master_bus().
+ */
 esp_err_t sensor_bus_init(i2c_master_bus_handle_t *bus_handle)
 {
     if (bus_handle == NULL) {

@@ -8,23 +8,25 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define BMP280_REG_ID          0xD0
-#define BMP280_REG_RESET       0xE0
-#define BMP280_REG_STATUS      0xF3
-#define BMP280_REG_CTRL_MEAS   0xF4
-#define BMP280_REG_CONFIG      0xF5
-#define BMP280_REG_PRESS_MSB   0xF7
-#define BMP280_REG_CALIB_START 0x88
+#define BMP280_REG_ID          0xD0 /**< Chip identification register. */
+#define BMP280_REG_RESET       0xE0 /**< Soft-reset control register. */
+#define BMP280_REG_STATUS      0xF3 /**< Conversion and busy status register. */
+#define BMP280_REG_CTRL_MEAS   0xF4 /**< Oversampling and operating-mode register. */
+#define BMP280_REG_CONFIG      0xF5 /**< Standby, filter, and SPI configuration register. */
+#define BMP280_REG_PRESS_MSB   0xF7 /**< First pressure ADC byte; temperature data follows. */
+#define BMP280_REG_CALIB_START 0x88 /**< Start of the factory calibration coefficient block. */
 
-#define BMP280_CHIP_ID         0x58
-#define BMP280_RESET_VALUE     0xB6
+#define BMP280_CHIP_ID         0x58 /**< Expected BMP280 identification value. */
+#define BMP280_RESET_VALUE     0xB6 /**< Value written to the reset register for a soft reset. */
 
-#define BMP280_TIMEOUT_MS      1000
-#define BMP280_MEAS_TIMEOUT_MS 200
-#define BMP280_POLL_INTERVAL_MS 5
+#define BMP280_TIMEOUT_MS      1000 /**< Timeout for BMP280 I2C register transactions. */
+#define BMP280_MEAS_TIMEOUT_MS 200  /**< Maximum wait for a pressure/temperature conversion. */
+#define BMP280_POLL_INTERVAL_MS 5  /**< Interval between BMP280 status-register polls. */
 
+/** ESP-IDF log tag used for all BMP280 driver messages. */
 static const char *TAG = "BMP280";
 
+/** Factory calibration coefficients used for temperature and pressure compensation. */
 typedef struct {
     uint16_t dig_T1;
     int16_t  dig_T2;
@@ -45,17 +47,25 @@ static i2c_master_dev_handle_t s_device = NULL;
 static bmp280_calib_t s_calib;
 static bool s_initialized = false;
 
+/** @brief Reassemble two bytes into an unsigned little-endian 16-bit value. */
 static uint16_t read_u16_le(const uint8_t *data)
 {
     return (uint16_t)data[0] |
            ((uint16_t)data[1] << 8);
 }
 
+/** @brief Reassemble two bytes into a signed little-endian 16-bit value. */
 static int16_t read_s16_le(const uint8_t *data)
 {
     return (int16_t)read_u16_le(data);
 }
 
+/**
+ * @brief Write one BMP280 register value.
+ * @param reg Register address.
+ * @param value Byte to write.
+ * @return ESP-IDF I2C transaction result.
+ */
 static esp_err_t bmp280_write_register(uint8_t reg, uint8_t value)
 {
     uint8_t tx[2] = {reg, value};
@@ -68,6 +78,12 @@ static esp_err_t bmp280_write_register(uint8_t reg, uint8_t value)
     );
 }
 
+/**
+ * @brief Read one byte from a BMP280 register.
+ * @param reg Register address.
+ * @param value Output byte.
+ * @return ESP_ERR_INVALID_ARG for a null output, or the I2C transaction result.
+ */
 static esp_err_t bmp280_read_register(
     uint8_t reg,
     uint8_t *value)
@@ -86,6 +102,13 @@ static esp_err_t bmp280_read_register(
     );
 }
 
+/**
+ * @brief Read a sequence of bytes beginning at a BMP280 register.
+ * @param reg First register address.
+ * @param buffer Output buffer.
+ * @param length Number of bytes to read.
+ * @return ESP_ERR_INVALID_ARG for invalid arguments, or the I2C transaction result.
+ */
 static esp_err_t bmp280_read_registers(
     uint8_t reg,
     uint8_t *buffer,
@@ -105,6 +128,10 @@ static esp_err_t bmp280_read_registers(
     );
 }
 
+/**
+ * @brief Read and validate factory calibration coefficients.
+ * @return ESP_OK on success, or an ESP-IDF I2C/validation error.
+ */
 static esp_err_t bmp280_read_calibration(void)
 {
     uint8_t raw[24];
@@ -146,6 +173,10 @@ static esp_err_t bmp280_read_calibration(void)
     return ESP_OK;
 }
 
+/**
+ * @brief Wait until the BMP280 is no longer converting or measuring.
+ * @return ESP_OK when ready, ESP_ERR_TIMEOUT on timeout, or an I2C error.
+ */
 static esp_err_t bmp280_wait_for_measurement(void)
 {
     TickType_t start = xTaskGetTickCount();
@@ -180,6 +211,7 @@ static esp_err_t bmp280_wait_for_measurement(void)
     return ESP_ERR_TIMEOUT;
 }
 
+/** @brief Remove the BMP280 I2C device and reset driver initialization state. */
 static void bmp280_cleanup(void)
 {
     if (s_device != NULL) {
@@ -190,6 +222,15 @@ static void bmp280_cleanup(void)
     s_initialized = false;
 }
 
+/**
+ * @brief Initialize the BMP280 device and compensation configuration.
+ *
+ * Validates the chip ID, performs a soft reset, loads calibration coefficients,
+ * and configures standby/filter/oversampling settings.
+ *
+ * @param bus_handle I2C master bus handle.
+ * @return ESP_OK on success, ESP_ERR_INVALID_ARG for a null bus, or an ESP-IDF error.
+ */
 esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
 {
     if (bus_handle == NULL) {
@@ -298,6 +339,15 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     return ESP_OK;
 }
 
+/**
+ * @brief Read compensated BMP280 temperature and pressure values.
+ *
+ * Reads 20-bit pressure and temperature ADC values and applies the Bosch
+ * compensation formulas required by the BMP280 calibration coefficients.
+ *
+ * @param data Output structure for the compensated values.
+ * @return ESP_OK on success, or an ESP-IDF I2C/state/validation error.
+ */
 esp_err_t bmp280_read(bmp280_data_t *data)
 {
     if (data == NULL || !s_initialized) {

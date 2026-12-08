@@ -9,23 +9,28 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#define AHT20_CMD_STATUS        0x71
-#define AHT20_CMD_INITIALIZE    0xBE
-#define AHT20_CMD_TRIGGER       0xAC
+#define AHT20_CMD_STATUS        0x71 /**< Command used to read the status byte. */
+#define AHT20_CMD_INITIALIZE    0xBE /**< Calibration-initialization command. */
+#define AHT20_CMD_TRIGGER       0xAC /**< Measurement-trigger command. */
 
-#define AHT20_STATUS_BUSY       0x80
-#define AHT20_STATUS_CALIBRATED 0x08
+#define AHT20_STATUS_BUSY       0x80 /**< Status-bit mask indicating a busy conversion. */
+#define AHT20_STATUS_CALIBRATED 0x08 /**< Status-bit mask indicating calibration is enabled. */
 
-#define AHT20_TIMEOUT_MS        1000
-#define AHT20_MEAS_TIMEOUT_MS   150
+#define AHT20_TIMEOUT_MS        1000 /**< Timeout for AHT20 I2C transactions. */
+#define AHT20_MEAS_TIMEOUT_MS   150  /**< Maximum wait for a triggered conversion. */
 
+/** ESP-IDF log tag used for all AHT20 driver messages. */
 static const char *TAG = "AHT20";
 
 static i2c_master_dev_handle_t s_device = NULL;
 static bool s_initialized = false;
 
 
-/* Read the AHT20 status register. */
+/**
+ * @brief Read the AHT20 status byte.
+ * @param status Output status byte.
+ * @return ESP_OK on success, ESP_ERR_INVALID_ARG for invalid state, or an I2C error.
+ */
 static esp_err_t aht20_read_status(uint8_t *status)
 {
     if (s_device == NULL || status == NULL) {
@@ -45,7 +50,12 @@ static esp_err_t aht20_read_status(uint8_t *status)
 }
 
 
-/* Write a command or command sequence to the sensor. */
+/**
+ * @brief Transmit an AHT20 command or command sequence.
+ * @param command Pointer to command bytes.
+ * @param length Number of command bytes.
+ * @return ESP_ERR_INVALID_ARG for invalid arguments, or the I2C transaction result.
+ */
 static esp_err_t aht20_write_command(
     const uint8_t *command,
     size_t length)
@@ -63,10 +73,14 @@ static esp_err_t aht20_write_command(
 }
 
 
-/*
- * CRC-8 calculation.
- * Polynomial: 0x31
- * Initial value: 0xFF
+/**
+ * @brief Calculate AHT20 CRC-8 over a data block.
+ *
+ * Uses polynomial 0x31 and initial value 0xFF.
+ *
+ * @param data Bytes over which to calculate the CRC.
+ * @param length Number of bytes.
+ * @return Calculated CRC-8 value.
  */
 static uint8_t aht20_crc8(
     const uint8_t *data,
@@ -90,7 +104,11 @@ static uint8_t aht20_crc8(
 }
 
 
-/* Wait until the sensor is no longer busy. */
+/**
+ * @brief Wait until the AHT20 busy bit clears.
+ * @param timeout_ms Maximum wait time in milliseconds.
+ * @return ESP_OK when ready, ESP_ERR_TIMEOUT on timeout, or an I2C error.
+ */
 static esp_err_t aht20_wait_ready(uint32_t timeout_ms)
 {
     uint32_t elapsed_ms = 0;
@@ -119,7 +137,15 @@ static esp_err_t aht20_wait_ready(uint32_t timeout_ms)
 }
 
 
-/* Initialize the AHT20 sensor. */
+/**
+ * @brief Initialize the AHT20 device and enable calibration.
+ *
+ * Adds the sensor to the I2C bus, waits for power-up, reads its status,
+ * and sends the initialization command if calibration is not enabled.
+ *
+ * @param bus_handle I2C master bus handle.
+ * @return ESP_OK on success, ESP_ERR_INVALID_ARG for a null bus, or an ESP-IDF error.
+ */
 esp_err_t aht20_init(i2c_master_bus_handle_t bus_handle)
 {
     if (bus_handle == NULL) {
@@ -220,7 +246,15 @@ init_error:
 }
 
 
-/* Trigger a measurement and retrieve compensated values. */
+/**
+ * @brief Trigger an AHT20 measurement and retrieve compensated values.
+ *
+ * Reads six data bytes plus the reported CRC byte, logs CRC mismatches, and
+ * converts 20-bit raw humidity and temperature values to engineering units.
+ *
+ * @param data Output structure for humidity and temperature.
+ * @return ESP_OK on success, or an ESP-IDF I2C/state/error value otherwise.
+ */
 esp_err_t aht20_read(aht20_data_t *data)
 {
     if (data == NULL) {
