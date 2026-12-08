@@ -1,0 +1,16 @@
+# ESP-IDF generated files
+build/
+sdkconfig
+sdkconfig.old
+dependencies.lock
+
+# IDE
+.vscode/
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
