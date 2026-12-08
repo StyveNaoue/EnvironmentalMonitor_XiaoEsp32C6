@@ -91,7 +91,8 @@ Replace `PORT` with the serial port of your ESP32-C6.
 ## Documentation
 
 - [Hardware Wiring and I²C Configuration](docs/wiring.md)
-- [System Architecture](docs/architecture.md) *(planned)*
+- [Test Results](docs/results.md)
+- [Architecture](docs/architecture.md)
 
 ## License
 
