@@ -3,8 +3,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -20,7 +20,8 @@
 #define BMP280_RESET_VALUE     0xB6
 
 #define BMP280_TIMEOUT_MS      1000
-#define BMP280_MEAS_TIMEOUT_MS 100
+#define BMP280_MEAS_TIMEOUT_MS 200
+#define BMP280_POLL_INTERVAL_MS 5
 
 static const char *TAG = "BMP280";
 
@@ -147,8 +148,12 @@ static esp_err_t bmp280_read_calibration(void)
 
 static esp_err_t bmp280_wait_for_measurement(void)
 {
-    for (int i = 0; i < BMP280_MEAS_TIMEOUT_MS / 2; i++) {
-        uint8_t status = 0;
+    TickType_t start = xTaskGetTickCount();
+    TickType_t timeout = pdMS_TO_TICKS(BMP280_MEAS_TIMEOUT_MS);
+
+    uint8_t status = 0;
+
+    while ((xTaskGetTickCount() - start) < timeout) {
 
         esp_err_t err = bmp280_read_register(
             BMP280_REG_STATUS,
@@ -156,19 +161,33 @@ static esp_err_t bmp280_wait_for_measurement(void)
         );
 
         if (err != ESP_OK) {
+            ESP_LOGE(TAG, "Status read failed: %s",
+                     esp_err_to_name(err));
             return err;
         }
 
-        // Bit 3: measuring. Bit 0: NVM update.
         if ((status & 0x09) == 0) {
             return ESP_OK;
         }
 
-        vTaskDelay(pdMS_TO_TICKS(2));
+        vTaskDelay(pdMS_TO_TICKS(5));
     }
 
-    ESP_LOGE(TAG, "Timeout waiting for BMP280");
+    ESP_LOGE(TAG,
+             "Measurement timeout. Status register: 0x%02X",
+             status);
+
     return ESP_ERR_TIMEOUT;
+}
+
+static void bmp280_cleanup(void)
+{
+    if (s_device != NULL) {
+        i2c_master_bus_rm_device(s_device);
+        s_device = NULL;
+    }
+
+    s_initialized = false;
 }
 
 esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
@@ -199,6 +218,7 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Failed to add I2C device: %s",
                  esp_err_to_name(err));
+        bmp280_cleanup();
         return err;
     }
 
