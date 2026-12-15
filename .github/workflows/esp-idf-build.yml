@@ -18,5 +18,5 @@ jobs:
         with:
           esp_idf_version: v5.2.6
           target: esp32c6
-          path: ${{ github.workspace }}
+          path: ../../
           command: idf.py build
