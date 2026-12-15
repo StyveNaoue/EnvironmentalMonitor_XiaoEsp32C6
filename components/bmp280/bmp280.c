@@ -237,12 +237,11 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
         return ESP_ERR_INVALID_ARG;
     }
 
-    if (s_device != NULL) {
-        i2c_master_bus_rm_device(s_device);
-        s_device = NULL;
+    if (s_initialized) {
+        return ESP_OK;
     }
 
-    s_initialized = false;
+    bmp280_cleanup();
 
     const i2c_device_config_t dev_config = {
         .dev_addr_length = I2C_ADDR_BIT_LEN_7,
@@ -270,14 +269,15 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Chip ID read failed: %s",
                  esp_err_to_name(err));
-        return err;
+        goto init_error;
     }
 
     ESP_LOGI(TAG, "Chip ID: 0x%02X", chip_id);
 
     if (chip_id != BMP280_CHIP_ID) {
         ESP_LOGE(TAG, "Unexpected chip ID. Expected 0x58");
-        return ESP_ERR_INVALID_RESPONSE;
+        err = ESP_ERR_INVALID_RESPONSE;
+        goto init_error;
     }
 
     // Soft reset.
@@ -287,7 +287,7 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     );
 
     if (err != ESP_OK) {
-        return err;
+        goto init_error;
     }
 
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -295,13 +295,13 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     err = bmp280_wait_for_measurement();
 
     if (err != ESP_OK) {
-        return err;
+        goto init_error;
     }
 
     err = bmp280_read_calibration();
 
     if (err != ESP_OK) {
-        return err;
+        goto init_error;
     }
 
     // CONFIG:
@@ -314,7 +314,7 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     );
 
     if (err != ESP_OK) {
-        return err;
+        goto init_error;
     }
 
     // CTRL_MEAS:
@@ -327,7 +327,7 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     );
 
     if (err != ESP_OK) {
-        return err;
+        goto init_error;
     }
 
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -337,6 +337,15 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
     ESP_LOGI(TAG, "BMP280 initialized successfully");
 
     return ESP_OK;
+
+init_error:
+
+    ESP_LOGE(TAG, "Initialization failed: %s",
+             esp_err_to_name(err));
+
+    bmp280_cleanup();
+
+    return err;
 }
 
 /**
@@ -350,7 +359,11 @@ esp_err_t bmp280_init(i2c_master_bus_handle_t bus_handle)
  */
 esp_err_t bmp280_read(bmp280_data_t *data)
 {
-    if (data == NULL || !s_initialized) {
+    if (data == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    if (!s_initialized || s_device == NULL) {
         return ESP_ERR_INVALID_STATE;
     }
 
@@ -406,7 +419,6 @@ esp_err_t bmp280_read(bmp280_data_t *data)
     data->temperature_c =
         (float)temperature_x100 / 100.0f;
 
-    
     /*
      * Bosch BMP280 64-bit pressure compensation.
      * Output: Q24.8 pressure in Pa.
@@ -447,7 +459,6 @@ esp_err_t bmp280_read(bmp280_data_t *data)
 
     /* Q24.8 Pa -> hPa */
     data->pressure_hpa = (float)pressure / 25600.0f;
-
 
     return ESP_OK;
 }
