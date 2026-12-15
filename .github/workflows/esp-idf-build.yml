@@ -19,4 +19,5 @@ jobs:
           esp_idf_version: v5.2.6
           target: esp32c6
           path: ../../
+          run: pwd
           command: idf.py build
