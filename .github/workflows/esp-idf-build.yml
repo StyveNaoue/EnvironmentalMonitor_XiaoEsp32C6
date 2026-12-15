@@ -1,0 +1,22 @@
+name: ESP-IDF build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build for XIAO ESP32-C6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build firmware with ESP-IDF v5.2.6
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.2.6
+          target: esp32c6
+          path: .
+          command: idf.py build
