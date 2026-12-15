@@ -23,6 +23,6 @@ jobs:
       with:
           esp_idf_version: v5.2.6
           target: esp32c6
-          path: ../../
-          #command: idf.py build
-          command: ls -lah StyveNaoue/EnvironmentalMonitor_XiaoEsp32C6/
+          path: StyveNaoue/EnvironmentalMonitor_XiaoEsp32C6/
+          command: idf.py build
+          #command: ls -lah StyveNaoue/EnvironmentalMonitor_XiaoEsp32C6/
