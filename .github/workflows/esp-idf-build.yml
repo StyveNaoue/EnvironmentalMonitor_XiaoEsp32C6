@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Print working-directory
-        run: pwd
+        run: ls -lah
         
       - name: Build firmware with ESP-IDF v5.2.6
         uses: espressif/esp-idf-ci-action@v1
@@ -23,4 +23,4 @@ jobs:
           target: esp32c6
           path: ../../
           #command: idf.py build
-          command: ls -lah StyveNaoue/EnvironmentalMonitor_XiaoEsp32C6 
+          command: ls -lah StyveNaoue/EnvironmentalMonitor_XiaoEsp32C6/
