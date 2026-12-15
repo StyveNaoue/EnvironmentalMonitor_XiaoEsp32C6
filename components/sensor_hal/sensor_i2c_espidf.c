@@ -61,7 +61,13 @@ static sensor_status_t esp_write_read(void *ctx, uint8_t address,
 static void esp_delay(void *ctx, uint32_t milliseconds)
 {
     (void)ctx;
-    vTaskDelay(pdMS_TO_TICKS(milliseconds));
+    TickType_t ticks = pdMS_TO_TICKS(milliseconds);
+
+    if (milliseconds > 0 && ticks == 0) {
+        ticks = 1;
+    }
+
+    vTaskDelay(ticks);
 }
 
 sensor_status_t sensor_i2c_espidf_attach(

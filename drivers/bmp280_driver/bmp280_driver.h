@@ -35,6 +35,7 @@ typedef struct {
     uint8_t address;               /**< Configured 7-bit I2C address. */
     bool initialized;              /**< True after successful sensor initialization. */
     bmp280_calibration_t calibration; /**< Factory coefficients used for compensation. */
+    uint8_t last_status;         /**< Last status byte read from the sensor. For debugging purposes. */
 } bmp280_t;
 
 /**

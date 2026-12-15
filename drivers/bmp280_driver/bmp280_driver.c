@@ -50,15 +50,26 @@ static sensor_status_t wait_ready(bmp280_t *s)
 {
     uint8_t status = 0;
     uint32_t elapsed = 0;
+    s->last_status = 0;
 
     while (elapsed < MEAS_TIMEOUT_MS) {
         sensor_status_t rc = read_regs(s, REG_STATUS, &status, 1u);
-        if (rc != SENSOR_OK) return rc;
-        if ((status & 0x09u) == 0u) return SENSOR_OK;
+        if (rc != SENSOR_OK) 
+        {
+            s->last_status = status;
+            return rc;
+        }
+
+        s->last_status = status;
+
+        if ((status & 0x09u) == 0u) 
+        {
+            return SENSOR_OK;
+        }
         s->bus->delay_ms(s->bus->context, POLL_INTERVAL_MS);
         elapsed += POLL_INTERVAL_MS;
     }
-    return SENSOR_ETIMEOUT;
+    return SENSOR_ENOTREADY;
 }
 
 /** @brief Read and decode all factory temperature and pressure coefficients. */

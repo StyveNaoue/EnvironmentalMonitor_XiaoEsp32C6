@@ -93,6 +93,7 @@ void app_main(void)
                      bmp_data.temperature_c, bmp_data.pressure_hpa);
         } else {
             ESP_LOGW(TAG, "BMP280 read failed: %d", (int)rc);
+            ESP_LOGW(TAG,"BMP280 not ready: status=0x%02X", bmp.last_status);
         }
 
         rc = aht20_read(&aht, &aht_data);
