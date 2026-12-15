@@ -28,8 +28,8 @@ Contains the hardware-independent implementation of each sensor.
 
 Current drivers:
 
-- `bmp280.c / bmp280.h`
-- `aht20.c / aht20.h`
+- `bmp280_driver.c / bmp280_driver.h`
+- `aht20_driver.c / aht20_driver.h`
 
 Responsibilities:
 
@@ -47,7 +47,7 @@ The HAL defines the hardware operations required by the sensor drivers.
 
 The common I2C interface is defined in:
 
-`drivers/common/sensor_i2c.h`
+`components/sensor_hal/include/i2c_sensor.h`
 
 It provides callbacks for:
 
@@ -67,7 +67,7 @@ Platform-specific implementations of the HAL are located under `platforms/`.
 Current adapters:
 
 - `platforms/esp_idf/`
-- `platforms/zephyr/`
+- `platforms/zephyr/` --> Not implemented yet
 
 The ESP-IDF adapter uses ESP-IDF I2C APIs and FreeRTOS timing functions.
 
@@ -110,7 +110,7 @@ ESP32-C6 I2C         nRF52 I2C
 
 The common error definitions are located in:
 
-`drivers/common/sensor_error.h`
+`components/sensor_hal/include/sensor_error.h`
 
 The drivers use `sensor_status_t` instead of exposing platform-specific error codes.
 
