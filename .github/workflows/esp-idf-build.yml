@@ -13,7 +13,10 @@ jobs:
     name: Build for XIAO ESP32-C6
     runs-on: ubuntu-latest
     steps:
-      - name: Build firmware with ESP-IDF v5.2.6
+      - name: Print working-directory
+        run: pwd
+        
+      - name: Build firmware with ESP-IDF v5.2.6-530-g1400a830452
         uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: v5.2.6
