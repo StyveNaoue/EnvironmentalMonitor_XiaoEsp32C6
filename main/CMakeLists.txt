@@ -1,5 +1,10 @@
 idf_component_register(
     SRCS "main.c"
-    INCLUDE_DIRS "."
-    REQUIRES sensor_bus bmp280 aht20
+    "../drivers/bmp280_driver/bmp280_driver.c"
+    "../drivers/aht20_driver/aht20_driver.c"
+    INCLUDE_DIRS 
+    "."
+    "../drivers/bmp280_driver"
+    "../drivers/aht20_driver"
+    REQUIRES sensor_bus
 )
