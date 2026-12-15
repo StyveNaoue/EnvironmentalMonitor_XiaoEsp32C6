@@ -1,5 +1,5 @@
-#ifndef SENSOR_I2C_H
-#define SENSOR_I2C_H
+#ifndef I2C_SENSOR_H
+#define I2C_SENSOR_H
 
 #include <stddef.h>
 #include <stdint.h>

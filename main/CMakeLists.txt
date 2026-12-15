@@ -6,5 +6,5 @@ idf_component_register(
     "."
     "../drivers/bmp280_driver"
     "../drivers/aht20_driver"
-    REQUIRES sensor_bus
+    REQUIRES sensor_hal
 )
