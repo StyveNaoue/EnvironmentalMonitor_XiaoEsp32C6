@@ -23,4 +23,4 @@ jobs:
           target: esp32c6
           path: ../../
           #command: idf.py build
-          command: ls -lah StyveNaoue/
+          command: ls -lah StyveNaoue/EnvironmentalMonitor_XiaoEsp32C6 
