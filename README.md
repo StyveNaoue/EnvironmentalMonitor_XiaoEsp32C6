@@ -1,99 +1,84 @@
+
 # Environmental Monitoring System
 
-An embedded environmental monitoring project built around the **Seeed Studio XIAO ESP32-C6**, featuring BMP280 and AHT20 sensors for temperature, atmospheric pressure, and relative humidity measurements.
+An embedded environmental monitoring application based on the ESP32-C6 and portable C drivers for the BMP280 and AHT20 sensors.
 
-The project focuses on modular embedded software development, low-level sensor drivers, hardware integration, and software testing using ESP-IDF.
+The project is designed to separate sensor-specific logic from MCU and SDK dependencies, allowing the same sensor drivers to be reused across different embedded platforms.
 
-## Project Goals
+## Features
 
-The main objectives are to:
+- Temperature and atmospheric pressure measurement using BMP280.
+- Temperature and relative humidity measurement using AHT20.
+- Portable C sensor drivers independent of a specific MCU SDK.
+- Hardware abstraction layer (HAL) for I2C communication and timing.
+- ESP-IDF platform adapter.
+- Zephyr platform adapter planned for the nRF Connect SDK target.
 
-- Develop reusable sensor drivers in C.
-- Apply modular software architecture and separation of concerns.
-- Introduce C++ abstractions for application-level components.
-- Implement automated unit and integration testing.
-- Explore embedded Linux integration and cross-platform portability.
-- Establish a maintainable foundation for connected environmental monitoring.
+## Hardware
 
-## Project Structure
+Current development hardware:
 
-```text
-Environmental_Monitor/
-├── components/
-│   ├── bmp280/
-│   ├── aht20/
-│   └── sensor_bus/
-├── docs/
-│   ├── wiring.md
-│   ├── architecture.md
-│   └── decisions/
-├── main/
-│   ├── CMakeLists.txt
-│   └── main.c
-├── tests/
-│   └── unit/
-├── CMakeLists.txt
-├── sdkconfig.defaults
-└── README.md
-```
-
-## Getting Started
-
-### Requirements
-
-- macOS, Linux or Windows development environment
-- Visual Studio Code with the ESP-IDF extension
-- ESP-IDF v5.2.6
 - Seeed Studio XIAO ESP32-C6
-- BMP280 and AHT20 sensor modules
+- BMP280 temperature and pressure sensor
+- AHT20 temperature and humidity sensor
 
-### Build and Flash
+### I2C connections
 
-Configure the ESP32-C6 target:
+| Signal | XIAO ESP32-C6 |
+|---|---|
+| SDA | D4 / GPIO22 |
+| SCL | D5 / GPIO23 |
+| VCC | 3.3V |
+| GND | GND |
 
-```bash
-idf.py set-target esp32c6
-```
+Both sensors share the same I2C bus.
 
-Build the firmware:
+| Sensor | I2C address |
+|---|---|
+| BMP280 | 0x76 |
+| AHT20 | 0x38 |
 
-```bash
-idf.py build
-```
+## Software architecture
 
-Flash the firmware and open the serial monitor:
+The project follows a layered architecture:
 
-```bash
-idf.py -p PORT flash monitor
-```
+1. **Application layer** – initializes the sensors and manages periodic measurements.
+2. **Sensor driver layer** – implements sensor initialization, register access and measurement compensation.
+3. **HAL interface** – defines the platform-independent hardware operations required by the drivers.
+4. **Platform adapter** – implements the HAL using the selected SDK.
+5. **Hardware** – physical sensors and MCU peripherals.
 
-Replace `PORT` with the serial port of your ESP32-C6.
+The sensor drivers do not directly depend on ESP-IDF, FreeRTOS or Zephyr APIs.
 
-## Current Development Status
+See [docs/architecture.md](docs/architecture.md) for details.
 
-<badge color="success">I²C integration validated</badge>
+## Development platform
 
-- [x] ESP-IDF project setup
-- [x] ESP32-C6 I²C master initialization
-- [x] I²C scanner implementation
-- [x] BMP280 detection (`0x76`)
-- [x] AHT20 detection (`0x38`)
-- [x] Initial hardware wiring documentation
-- [ ] BMP280 driver implementation
-- [ ] AHT20 driver implementation
-- [ ] Sensor measurement and validation
-- [ ] C++ application-level sensor abstraction
-- [ ] Unit testing
-- [ ] Raspberry Pi gateway integration
-- [ ] nRF52840 portability assessment
+Current validated development target:
 
+- Board: Seeed Studio XIAO ESP32-C6
+- SDK: ESP-IDF v5.2.6
+- Architecture: RISC-V, ESP32-C6
 
-## Documentation
+The Zephyr adapter is part of the portability work. Its hardware integration and build validation are still pending.
 
-- [Hardware Wiring and I²C Configuration](docs/wiring.md)
-- [Test Results](docs/results.md)
-- [Architecture](docs/architecture.md)
+## Development status
 
-## License
+| Component | Status |
+|---|---|
+| BMP280 portable driver | Implemented |
+| AHT20 portable driver | Implemented |
+| Common I2C HAL interface | Implemented |
+| ESP-IDF adapter | Implemented and used on hardware |
+| ESP32-C6 application | Built and flashed |
+| Zephyr adapter | Implementation available; hardware validation pending |
+| Automated driver tests | Pending |
+| Long-duration reliability testing | Ongoing |
 
-TBD.
+## Current observations
+
+Both sensors are producing plausible and stable measurements on the ESP32-C6.
+
+An intermittent BMP280 readiness timeout is still under investigation. It is currently reported as `SENSOR_ENOTREADY`.
+
+See [docs/known-issues.md](docs/known-issues.md) for details.

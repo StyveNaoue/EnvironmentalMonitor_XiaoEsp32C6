@@ -1,82 +1,117 @@
-# Environmental Monitoring System
-## Software and Technologies
 
-- **C / C++** – Embedded drivers and application development
-- **ESP-IDF 5.2.6** – Firmware development framework
-- **FreeRTOS** – Real-time task management
-- **I²C** – Sensor communication
-- **Python** – Planned host-side testing and tooling
-- **CMake** – Build system
-- **Test** – Planned unit testing
+# Software Architecture
 
-# System Architecture
+## Overview
 
-## 1. Overview
+The Environmental Monitoring System uses a layered embedded software architecture.
 
-The Environmental Monitoring System uses an ESP32-C6 as its primary embedded controller.
+The main objective is to keep sensor-specific functionality independent of the underlying MCU, hardware peripheral implementation and embedded SDK.
 
-Two I²C sensors provide environmental measurements:
+## Architecture layers
 
-- **BMP280:** Temperature and atmospheric pressure.
-- **AHT20:** Temperature and relative humidity.
+### 1. Application layer
 
-The software follows a modular architecture to separate hardware communication, sensor-specific logic and application functionality.
+Responsible for:
 
-## 2. Hardware Architecture
+- Initializing the I2C peripheral.
+- Configuring the platform-specific adapter.
+- Initializing the BMP280 and AHT20 drivers.
+- Scheduling periodic measurements.
+- Handling sensor errors.
+- Processing or forwarding measurement data.
 
-```text
-          XIAO ESP32-C6
-                |
-             I²C Bus
-             /     \
-         BMP280   AHT20
-             \     /
-          Sensor Data
-```
+This layer contains platform-specific application code where necessary.
 
-## 3. Software Architecture
+### 2. Sensor driver layer
 
-```text
-          Application Layer
-                 |
-           Sensor Manager
-                 |
-          Sensor Interface
-             /       \
-       BMP280 Driver  AHT20 Driver
-             \       /
-             I²C Bus
-                 |
-             ESP32-C6
-```
+Contains the hardware-independent implementation of each sensor.
 
-## 4. Software Components
+Current drivers:
 
-| Component | Responsibility |
-|---|---|
-| `sensor_bus` | I²C initialization and communication |
-| `bmp280` | BMP280 configuration and measurements |
-| `aht20` | AHT20 configuration and measurements |
-| `SensorManager` | Coordinates sensor operations |
-| `main` | Application entry point and initialization |
+- `bmp280.c / bmp280.h`
+- `aht20.c / aht20.h`
 
-Sensor drivers will be implemented in C. C++ will be introduced at the application level for interfaces, abstractions and sensor management.
+Responsibilities:
 
-## 5. Design Principles
+- Sensor initialization.
+- Register-level communication.
+- Reading raw measurement data.
+- Applying factory calibration and compensation algorithms.
+- Returning standardized sensor status codes.
 
-- Separation of concerns.
-- Modular and reusable sensor drivers.
-- Hardware-independent sensor logic where practical.
-- Error handling and logging.
-- Testable software components.
-- Clear interfaces between application and hardware layers.
+The sensor drivers must not include platform-specific headers such as ESP-IDF, FreeRTOS or Zephyr headers.
 
-## 6. Future Extensions
+### 3. Hardware Abstraction Layer (HAL)
 
-- Raspberry Pi Zero W integration as a Linux gateway.
-- Python-based testing and data logging.
-- MQTT communication.
-- Unit and integration testing.
-- Portability assessment using the XIAO nRF52840.
+The HAL defines the hardware operations required by the sensor drivers.
 
-**Status:** Initial architecture defined; implementation is ongoing.
+The common I2C interface is defined in:
+
+`drivers/common/sensor_i2c.h`
+
+It provides callbacks for:
+
+- I2C write operations.
+- I2C read operations.
+- Combined I2C write/read operations.
+- Millisecond delays.
+
+The combined write/read operation must support a repeated-start condition where required by register-based sensor communication.
+
+The HAL is an interface contract, not a sensor driver.
+
+### 4. Platform adapters
+
+Platform-specific implementations of the HAL are located under `platforms/`.
+
+Current adapters:
+
+- `platforms/esp_idf/`
+- `platforms/zephyr/`
+
+The ESP-IDF adapter uses ESP-IDF I2C APIs and FreeRTOS timing functions.
+
+The Zephyr adapter uses Zephyr I2C APIs and kernel timing functions.
+
+Platform-specific initialization, peripheral configuration and resource management remain outside the portable sensor drivers.
+
+## Data flow
+
+Application
+    |
+    v
+Sensor driver
+    |
+    v
+Common HAL interface
+    |
+    +-------------------+
+    |                   |
+    v                   v
+ESP-IDF adapter     Zephyr adapter
+    |                   |
+    v                   v
+ESP32-C6 I2C         nRF52 I2C
+    |                   |
+    +---------+---------+
+              |
+              v
+          I2C sensors
+
+## Portability principles
+
+- Sensor drivers must not depend on a particular MCU or SDK.
+- Hardware operations must be accessed through the HAL.
+- Sensor state must be maintained per driver instance.
+- Platform-specific error codes must be translated into common sensor status codes.
+- Sensor compensation algorithms must remain independent of the platform implementation.
+
+## Error handling
+
+The common error definitions are located in:
+
+`drivers/common/sensor_error.h`
+
+The drivers use `sensor_status_t` instead of exposing platform-specific error codes.
+
+This allows application code to handle sensor errors consistently across platforms.
