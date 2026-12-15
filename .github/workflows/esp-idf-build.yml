@@ -19,8 +19,7 @@ jobs:
       - name: Build firmware with ESP-IDF v5.2.6-530-g1400a830452
         uses: espressif/esp-idf-ci-action@v1
         with:
-          esp_idf_version: v5.2.6
+          esp_idf_version: v5.2.6-530-g1400a830452
           target: esp32c6
           path: ../../
-          run: pwd
           command: idf.py build
